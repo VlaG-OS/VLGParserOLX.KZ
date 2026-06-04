@@ -19,7 +19,7 @@ if not exist ".git" (
     echo [ИНИЦИАЛИЗАЦИЯ] Создаю новый Git репозиторий...
     git init
     git branch -M main
-    git remote add origin https://github.com/VladislavDev-git/VLGParserOLX.KZ.git
+    git remote add origin https://github.com/VlaG-OS/VLGParserOLX.KZ.git
     echo [OK] Репозиторий инициализирован
     echo.
 ) else (
@@ -67,7 +67,7 @@ echo   ГОТОВО!
 echo ========================================
 echo.
 echo Ваш сайт будет доступен по адресу:
-echo https://vladislavdev-git.github.io/VLGParserOLX.KZ/
+echo https://vlag-os.github.io/VLGParserOLX.KZ/
 echo.
 echo (Может потребоваться 1-2 минуты для обновления)
 echo.
