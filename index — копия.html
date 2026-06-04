@@ -1,0 +1,1712 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VLGParser — Автопарсер OLX.kz</title>
+<meta name="description" content="Профессиональный инструмент для автоматического мониторинга объявлений OLX.kz. Автоуведомления в Telegram, автоотправка сообщений продавцам.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --bg2: #101018;
+    --bg3: #16161f;
+    --bg4: #1c1c28;
+    --border: rgba(255,255,255,0.07);
+    --border2: rgba(255,255,255,0.12);
+    --accent: #f0a500;
+    --accent2: #ff6b35;
+    --text: #f0ede8;
+    --text2: #a09d98;
+    --text3: #5c5a56;
+    --green: #2dce78;
+    --radius: 12px;
+    --radius-lg: 20px;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.6;
+    overflow-x: hidden;
+    overflow-y: auto;
+  }
+  
+  body::before {
+    content: '';
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 64px;
+    background: transparent;
+    z-index: -1;
+  }
+
+  h1,h2,h3,h4 { font-family: 'Syne', sans-serif; }
+
+  /* ─── NAV ─── */
+  nav {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+    padding: 0 2rem;
+    background: rgba(10,10,15,0.85);
+    backdrop-filter: blur(16px);
+    border-bottom: 1px solid var(--border);
+  }
+  .nav-inner {
+    max-width: 1100px; margin: 0 auto;
+    display: flex; align-items: center; justify-content: space-between;
+    height: 64px; gap: 1rem;
+  }
+  .nav-logo {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800; font-size: 1.15rem;
+    letter-spacing: -0.02em;
+    color: var(--text);
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .nav-logo span { color: var(--accent); }
+  .nav-links {
+    display: flex; align-items: center; gap: 1.5rem;
+    list-style: none;
+  }
+  .nav-links a {
+    color: var(--text2); text-decoration: none;
+    font-size: 0.875rem; font-weight: 400;
+    transition: color 0.2s;
+    white-space: nowrap;
+  }
+  .nav-links a:hover { color: var(--text); }
+  .nav-cta {
+    background: var(--accent);
+    color: #000 !important;
+    font-weight: 500 !important;
+    padding: 0.45rem 1.1rem;
+    border-radius: 8px;
+    font-size: 0.875rem !important;
+    text-decoration: none;
+    transition: opacity 0.2s, transform 0.2s !important;
+    white-space: nowrap;
+  }
+  .nav-cta:hover { opacity: 0.88; transform: translateY(-1px); }
+
+  .lang-switcher {
+    display: flex; gap: 4px;
+  }
+  .lang-btn {
+    background: none; border: 1px solid var(--border);
+    color: var(--text3); font-size: 0.75rem;
+    padding: 3px 8px; border-radius: 6px;
+    cursor: pointer; font-family: 'DM Sans', sans-serif;
+    transition: all 0.2s;
+  }
+  .lang-btn.active, .lang-btn:hover {
+    border-color: var(--accent); color: var(--accent);
+  }
+
+  /* ─── HERO ─── */
+  .hero {
+    min-height: 100vh;
+    display: flex; align-items: center;
+    padding: 100px 2rem 60px;
+    position: relative;
+    overflow: hidden;
+    margin-top: 0;
+  }
+  .hero-bg {
+    position: absolute; inset: 0; z-index: 0;
+    background:
+      radial-gradient(ellipse 60% 50% at 70% 40%, rgba(240,165,0,0.06) 0%, transparent 70%),
+      radial-gradient(ellipse 40% 60% at 20% 70%, rgba(255,107,53,0.04) 0%, transparent 70%);
+  }
+  .hero-grid {
+    position: absolute; inset: 0; z-index: 0;
+    background-image:
+      linear-gradient(rgba(255,255,255,0.025) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,0.025) 1px, transparent 1px);
+    background-size: 60px 60px;
+    mask-image: radial-gradient(ellipse 80% 80% at 50% 50%, black 30%, transparent 100%);
+  }
+  .hero-inner {
+    max-width: 1100px; margin: 0 auto; width: 100%;
+    display: grid; grid-template-columns: 1fr 1fr;
+    gap: 4rem; align-items: center;
+    position: relative; z-index: 1;
+  }
+  .hero-badge {
+    display: inline-flex; align-items: center; gap: 8px;
+    background: rgba(240,165,0,0.1);
+    border: 1px solid rgba(240,165,0,0.25);
+    color: var(--accent);
+    font-size: 0.78rem; font-weight: 500;
+    padding: 5px 12px; border-radius: 20px;
+    margin-bottom: 1.5rem;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+  .badge-dot {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: var(--accent);
+    animation: pulse 2s ease-in-out infinite;
+  }
+  @keyframes pulse {
+    0%,100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.4; transform: scale(0.8); }
+  }
+  .hero h1 {
+    font-size: clamp(2.4rem, 4vw, 3.6rem);
+    font-weight: 800;
+    line-height: 1.08;
+    letter-spacing: -0.03em;
+    margin-bottom: 1.25rem;
+  }
+  .hero h1 .accent { color: var(--accent); }
+  .hero-sub {
+    color: var(--text2); font-size: 1.05rem;
+    line-height: 1.65; margin-bottom: 2rem;
+    font-weight: 300;
+  }
+  .hero-actions {
+    display: flex; gap: 12px; flex-wrap: wrap;
+  }
+  .btn-primary {
+    background: var(--accent);
+    color: #000; font-weight: 600;
+    padding: 0.75rem 1.75rem;
+    border-radius: 10px; border: none;
+    font-size: 0.95rem; cursor: pointer;
+    text-decoration: none;
+    font-family: 'DM Sans', sans-serif;
+    transition: all 0.2s;
+    display: inline-flex; align-items: center; gap: 8px;
+  }
+  .btn-primary:hover { opacity: 0.88; transform: translateY(-2px); }
+  .btn-secondary {
+    background: transparent;
+    color: var(--text); font-weight: 400;
+    padding: 0.75rem 1.75rem;
+    border-radius: 10px;
+    border: 1px solid var(--border2);
+    font-size: 0.95rem; cursor: pointer;
+    text-decoration: none;
+    font-family: 'DM Sans', sans-serif;
+    transition: all 0.2s;
+  }
+  .btn-secondary:hover { border-color: rgba(255,255,255,0.25); background: rgba(255,255,255,0.04); }
+
+  .hero-stats {
+    display: flex; gap: 2rem; margin-top: 2.5rem;
+  }
+  .stat-item { display: flex; flex-direction: column; }
+  .stat-num {
+    font-family: 'Syne', sans-serif;
+    font-size: 1.6rem; font-weight: 700;
+    color: var(--text);
+  }
+  .stat-label { font-size: 0.78rem; color: var(--text3); }
+
+  .hero-visual {
+    position: relative;
+  }
+  .screen-mockup {
+    background: var(--bg3);
+    border: 1px solid var(--border2);
+    border-radius: 16px;
+    overflow: hidden;
+    position: relative;
+  }
+  .screen-titlebar {
+    background: var(--bg4);
+    padding: 10px 16px;
+    display: flex; align-items: center; gap: 8px;
+    border-bottom: 1px solid var(--border);
+  }
+  .dot { width: 10px; height: 10px; border-radius: 50%; }
+  .dot.red { background: #ff5f57; }
+  .dot.yellow { background: #febc2e; }
+  .dot.green { background: #28c840; }
+  .screen-img {
+    width: 100%; display: block;
+    background: var(--bg3);
+    min-height: 200px;
+    object-fit: cover;
+  }
+  .screen-img.placeholder {
+    display: flex; align-items: center; justify-content: center;
+    color: var(--text3); font-size: 0.8rem;
+    min-height: 340px;
+  }
+
+  /* ─── SECTIONS ─── */
+  section { padding: 100px 2rem; }
+  .container { max-width: 1100px; margin: 0 auto; }
+  .section-label {
+    font-size: 0.75rem; font-weight: 500;
+    letter-spacing: 0.1em; text-transform: uppercase;
+    color: var(--accent); margin-bottom: 1rem;
+  }
+  .section-title {
+    font-size: clamp(1.8rem, 3vw, 2.6rem);
+    font-weight: 700; letter-spacing: -0.025em;
+    line-height: 1.15; margin-bottom: 1rem;
+  }
+  .section-sub {
+    color: var(--text2); font-size: 1rem;
+    max-width: 520px; line-height: 1.65; font-weight: 300;
+  }
+
+  /* ─── HOW IT WORKS ─── */
+  .how-grid {
+    display: grid; grid-template-columns: repeat(3, 1fr);
+    gap: 1.5rem; margin-top: 3.5rem;
+  }
+  .how-card {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 1.75rem;
+    transition: border-color 0.2s;
+  }
+  .how-card:hover { border-color: var(--border2); }
+  .how-num {
+    font-family: 'Syne', sans-serif;
+    font-size: 3rem; font-weight: 800;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    line-height: 1; margin-bottom: 1rem;
+  }
+  .how-card h3 {
+    font-size: 1rem; font-weight: 600;
+    margin-bottom: 0.5rem; color: var(--text);
+  }
+  .how-card p { font-size: 0.875rem; color: var(--text2); line-height: 1.6; font-weight: 300; }
+
+  /* ─── FEATURES ─── */
+  .features-section { background: var(--bg2); }
+  .features-grid {
+    display: grid; grid-template-columns: repeat(2, 1fr);
+    gap: 2.5rem; margin-top: 3.5rem;
+    align-items: start;
+  }
+  .features-list { display: flex; flex-direction: column; gap: 1rem; }
+  .feature-item {
+    display: flex; gap: 1rem; align-items: flex-start;
+    padding: 1.25rem;
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    cursor: pointer;
+    transition: border-color 0.2s, background 0.2s;
+  }
+  .feature-item.active, .feature-item:hover {
+    border-color: rgba(240,165,0,0.3);
+    background: rgba(240,165,0,0.04);
+  }
+  .feature-icon {
+    width: 36px; height: 36px; border-radius: 8px;
+    background: rgba(240,165,0,0.12);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1rem; flex-shrink: 0;
+  }
+  .feature-item h4 { font-size: 0.9rem; font-weight: 600; margin-bottom: 3px; }
+  .feature-item p { font-size: 0.8rem; color: var(--text2); line-height: 1.5; font-weight: 300; }
+
+  .features-visual {
+    position: sticky; top: 100px;
+  }
+
+  /* ─── SCREENSHOTS ─── */
+  .screenshots-section {}
+  .screenshots-header { margin-bottom: 3rem; }
+  .screenshots-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 1.5rem;
+  }
+  .screenshot-card {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+    transition: border-color 0.25s, transform 0.25s, box-shadow 0.25s;
+    cursor: pointer;
+  }
+  .screenshot-card:hover {
+    border-color: var(--accent);
+    transform: translateY(-6px);
+    box-shadow: 0 12px 40px rgba(240,165,0,0.15);
+  }
+  .screenshot-card img {
+    width: 100%; height: 240px; display: block; object-fit: contain;
+    background: var(--bg4);
+    padding: 1rem;
+  }
+  .screenshot-card .placeholder-img {
+    width: 100%; height: 240px;
+    background: var(--bg4);
+    display: flex; align-items: center; justify-content: center;
+    color: var(--text3); font-size: 0.8rem;
+    flex-direction: column; gap: 6px;
+  }
+  .screenshot-caption {
+    padding: 0.875rem 1rem;
+    border-top: 1px solid var(--border);
+  }
+  .screenshot-caption h4 { font-size: 0.85rem; font-weight: 600; margin-bottom: 2px; }
+  .screenshot-caption p { font-size: 0.75rem; color: var(--text2); font-weight: 300; }
+
+  /* Lightbox */
+  .lightbox {
+    display: none; position: fixed; inset: 0; z-index: 999;
+    background: rgba(0,0,0,0.9);
+    align-items: center; justify-content: center;
+    padding: 2rem;
+  }
+  .lightbox.open { display: flex; }
+  .lightbox img { max-width: 90vw; max-height: 85vh; border-radius: 12px; object-fit: contain; }
+  .lightbox-close {
+    position: fixed; top: 1.5rem; right: 1.5rem;
+    background: rgba(255,255,255,0.1); border: none;
+    color: #fff; font-size: 1.5rem; width: 40px; height: 40px;
+    border-radius: 50%; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+  }
+
+  /* ─── PRICING ─── */
+  .pricing-section { background: var(--bg2); }
+  .pricing-grid {
+    display: grid; grid-template-columns: repeat(4, 1fr);
+    gap: 1rem; margin-top: 3.5rem;
+  }
+  .price-card {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 1.75rem 1.5rem;
+    position: relative;
+    transition: border-color 0.2s, transform 0.2s;
+    display: flex; flex-direction: column;
+  }
+  .price-card:hover { transform: translateY(-4px); border-color: var(--border2); }
+  .price-card.featured {
+    border-color: rgba(240,165,0,0.45);
+    background: linear-gradient(145deg, rgba(240,165,0,0.05), var(--bg3));
+  }
+  .price-tag {
+    position: absolute; top: -12px; left: 50%; transform: translateX(-50%);
+    background: var(--accent); color: #000;
+    font-size: 0.7rem; font-weight: 700;
+    padding: 3px 12px; border-radius: 20px;
+    white-space: nowrap; letter-spacing: 0.04em;
+  }
+  .price-period {
+    font-size: 0.8rem; color: var(--text3);
+    font-weight: 500; margin-bottom: 1rem;
+    text-transform: uppercase; letter-spacing: 0.06em;
+  }
+  .price-old {
+    font-size: 0.85rem; color: var(--text3);
+    text-decoration: line-through; margin-bottom: 4px;
+  }
+  .price-new {
+    font-family: 'Inter', 'DM Sans', sans-serif;
+    font-size: 2.2rem; font-weight: 700;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    display: flex; align-items: baseline; gap: 4px;
+    margin-bottom: 4px;
+    letter-spacing: -0.02em;
+  }
+  .price-new .currency { 
+    font-size: 0.95rem; font-weight: 500; 
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  .price-discount {
+    display: inline-block;
+    background: rgba(45,206,120,0.12);
+    color: var(--green);
+    font-size: 0.72rem; font-weight: 600;
+    padding: 2px 8px; border-radius: 20px;
+    margin-bottom: 1.25rem;
+  }
+  .price-features {
+    list-style: none; margin-bottom: 1.5rem;
+    display: flex; flex-direction: column; gap: 7px;
+    flex: 1;
+  }
+  .price-features li {
+    font-size: 0.8rem; color: var(--text2);
+    display: flex; align-items: center; gap: 7px;
+    font-weight: 300;
+  }
+  .price-features li::before {
+    content: '✓'; color: var(--green);
+    font-size: 0.75rem; font-weight: 700; flex-shrink: 0;
+  }
+  .price-btn {
+    display: block; text-align: center;
+    padding: 0.65rem; border-radius: 8px;
+    font-size: 0.875rem; font-weight: 500;
+    text-decoration: none; transition: all 0.2s;
+    font-family: 'DM Sans', sans-serif;
+    border: 1px solid var(--border2);
+    color: var(--text);
+    background: transparent;
+    cursor: pointer;
+  }
+  .price-card.featured .price-btn {
+    background: var(--accent); color: #000;
+    border-color: transparent;
+  }
+  .price-btn:hover { opacity: 0.8; transform: translateY(-1px); }
+
+  /* ─── HOW TO BUY ─── */
+  .buy-steps {
+    display: grid; grid-template-columns: repeat(4, 1fr);
+    gap: 1px; background: var(--border);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    overflow: hidden; margin-top: 3.5rem;
+  }
+  .buy-step {
+    background: var(--bg3);
+    padding: 2rem 1.5rem;
+  }
+  .buy-step-num {
+    font-family: 'Syne', sans-serif;
+    font-size: 2.5rem; font-weight: 800;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    margin-bottom: 0.75rem;
+  }
+  .buy-step h4 { font-size: 0.9rem; font-weight: 600; margin-bottom: 0.4rem; }
+  .buy-step p { font-size: 0.8rem; color: var(--text2); font-weight: 300; line-height: 1.55; }
+  .buy-step code {
+    font-family: monospace; font-size: 0.78rem;
+    background: rgba(240,165,0,0.1);
+    color: var(--accent); padding: 1px 6px; border-radius: 4px;
+  }
+
+  /* ─── REVIEWS ─── */
+  .reviews-grid {
+    display: grid; grid-template-columns: repeat(3, 1fr);
+    gap: 1.25rem; margin-top: 3.5rem;
+  }
+  .review-card {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 1.5rem;
+  }
+  .review-stars { color: var(--accent); font-size: 0.85rem; margin-bottom: 0.75rem; }
+  .review-text {
+    font-size: 0.875rem; color: var(--text2);
+    line-height: 1.65; margin-bottom: 1.25rem;
+    font-weight: 300; font-style: italic;
+  }
+  .review-author { display: flex; align-items: center; gap: 10px; }
+  .review-avatar {
+    width: 36px; height: 36px; border-radius: 50%;
+    background: var(--bg4); display: flex; align-items: center;
+    justify-content: center; font-size: 0.8rem;
+    font-weight: 600; color: var(--accent);
+    border: 1px solid var(--border2);
+    flex-shrink: 0;
+  }
+  .review-name { font-size: 0.85rem; font-weight: 600; }
+  .review-city { font-size: 0.75rem; color: var(--text3); }
+
+  /* ─── ABOUT ─── */
+  .about-section { background: var(--bg2); }
+  .about-inner {
+    display: grid; grid-template-columns: 340px 1fr;
+    gap: 4rem; align-items: start;
+  }
+  .about-photo {
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+    border: 1px solid var(--border2);
+    position: relative;
+  }
+  .about-photo img {
+    width: 100%; display: block; object-fit: cover;
+    aspect-ratio: 4/3;
+  }
+  .about-photo-placeholder {
+    width: 100%; aspect-ratio: 4/3;
+    background: var(--bg4);
+    display: flex; align-items: center; justify-content: center;
+    color: var(--text3); font-size: 0.8rem;
+  }
+  .about-badge {
+    position: absolute; bottom: 16px; left: 16px;
+    background: rgba(10,10,15,0.85); backdrop-filter: blur(8px);
+    border: 1px solid var(--border2);
+    border-radius: 10px; padding: 8px 14px;
+  }
+  .about-badge p { font-size: 0.75rem; color: var(--text2); }
+  .about-badge strong { font-size: 0.85rem; color: var(--text); display: block; }
+  .about-content h2 { margin-bottom: 1.25rem; }
+  .about-content p {
+    color: var(--text2); font-size: 0.95rem;
+    line-height: 1.7; font-weight: 300; margin-bottom: 1rem;
+  }
+  .about-contacts {
+    display: flex; flex-direction: column; gap: 10px;
+    margin-top: 1.75rem;
+  }
+  .contact-link {
+    display: inline-flex; align-items: center; gap: 10px;
+    color: var(--text2); text-decoration: none;
+    font-size: 0.875rem; font-weight: 400;
+    padding: 0.6rem 1rem;
+    background: var(--bg3); border: 1px solid var(--border);
+    border-radius: 10px; max-width: 300px;
+    transition: all 0.2s;
+  }
+  .contact-link:hover { border-color: var(--border2); color: var(--text); }
+  .contact-icon { font-size: 1rem; }
+
+  /* ─── FAQ ─── */
+  .faq-list { margin-top: 3rem; display: flex; flex-direction: column; gap: 1px; }
+  .faq-item {
+    background: var(--bg3); border: 1px solid var(--border);
+    border-radius: var(--radius); overflow: hidden;
+    margin-bottom: 8px;
+  }
+  .faq-q {
+    width: 100%; text-align: left;
+    background: none; border: none; color: var(--text);
+    padding: 1.15rem 1.5rem;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.9rem; font-weight: 500;
+    cursor: pointer; display: flex; justify-content: space-between;
+    align-items: center; gap: 1rem;
+  }
+  .faq-chevron { font-size: 1rem; color: var(--text3); transition: transform 0.2s; }
+  .faq-item.open .faq-chevron { transform: rotate(180deg); }
+  .faq-a {
+    display: none;
+    padding: 0 1.5rem 1.15rem;
+    font-size: 0.875rem; color: var(--text2);
+    font-weight: 300; line-height: 1.65;
+    border-top: 1px solid var(--border);
+    padding-top: 1rem;
+  }
+  .faq-item.open .faq-a { display: block; }
+
+  /* ─── CTA ─── */
+  .cta-section {
+    padding: 80px 2rem;
+    text-align: center;
+    position: relative; overflow: hidden;
+  }
+  .cta-bg {
+    position: absolute; inset: 0; z-index: 0;
+    background: radial-gradient(ellipse 60% 80% at 50% 50%, rgba(240,165,0,0.07) 0%, transparent 70%);
+  }
+  .cta-section .container { position: relative; z-index: 1; }
+  .cta-section h2 { font-size: clamp(1.8rem, 3vw, 2.8rem); margin-bottom: 1rem; }
+  .cta-section p { color: var(--text2); font-size: 1rem; max-width: 480px; margin: 0 auto 2rem; font-weight: 300; }
+  .cta-actions { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+
+  /* ─── FOOTER ─── */
+  footer {
+    border-top: 1px solid var(--border);
+    padding: 2.5rem 2rem;
+  }
+  .footer-inner {
+    max-width: 1100px; margin: 0 auto;
+    display: flex; justify-content: space-between;
+    align-items: center; flex-wrap: wrap; gap: 1rem;
+  }
+  .footer-logo {
+    font-family: 'Syne', sans-serif;
+    font-weight: 700; font-size: 1rem; color: var(--text);
+    text-decoration: none;
+  }
+  .footer-logo span { color: var(--accent); }
+  footer p { font-size: 0.8rem; color: var(--text3); }
+
+  /* ─── MOBILE NAV ─── */
+  .hamburger {
+    display: none; background: none; border: none; color: var(--text);
+    font-size: 1.4rem; cursor: pointer;
+  }
+  .mobile-menu {
+    display: none; flex-direction: column;
+    background: var(--bg2); border-bottom: 1px solid var(--border);
+    padding: 1rem 2rem;
+    position: fixed; top: 64px; left: 0; right: 0; z-index: 99;
+  }
+  .mobile-menu.open { display: flex; }
+  .mobile-menu a {
+    color: var(--text2); text-decoration: none;
+    padding: 0.65rem 0; border-bottom: 1px solid var(--border);
+    font-size: 0.95rem;
+  }
+  .mobile-menu a:last-child { border-bottom: none; }
+  .mobile-menu .lang-switcher {
+    padding: 0.65rem 0;
+    justify-content: center;
+  }
+
+  /* ─── ANIMATIONS ─── */
+  .fade-in {
+    opacity: 0; transform: translateY(24px);
+    transition: opacity 0.55s ease, transform 0.55s ease;
+  }
+  .fade-in.visible { opacity: 1; transform: translateY(0); }
+
+  /* ─── RESPONSIVE ─── */
+  @media (max-width: 1024px) {
+    .nav-links { gap: 1rem; }
+    .nav-links li a { font-size: 0.8rem; }
+    .nav-cta { padding: 0.4rem 0.9rem; font-size: 0.8rem !important; }
+  }
+  
+  @media (max-width: 900px) {
+    .hero-inner { grid-template-columns: 1fr; }
+    .hero-visual { display: none; }
+    .how-grid { grid-template-columns: repeat(2, 1fr); }
+    .features-grid { grid-template-columns: 1fr; }
+    .features-visual { position: static; }
+    .pricing-grid { grid-template-columns: repeat(2, 1fr); }
+    .screenshots-grid { grid-template-columns: repeat(2, minmax(200px, 1fr)); }
+    .reviews-grid { grid-template-columns: 1fr; }
+    .about-inner { grid-template-columns: 1fr; }
+    .about-photo { max-width: 300px; margin: 0 auto; }
+    .buy-steps { grid-template-columns: repeat(2, 1fr); }
+    .nav-links { display: none; }
+    .hamburger { display: block; }
+  }
+  
+  @media (max-width: 600px) {
+    section { padding: 70px 1.25rem; }
+    .how-grid { grid-template-columns: 1fr; }
+    .pricing-grid { grid-template-columns: 1fr; }
+    .screenshots-grid { grid-template-columns: 1fr; }
+    .buy-steps { grid-template-columns: 1fr; }
+    .hero-stats { gap: 1.25rem; flex-wrap: wrap; }
+    .price-new { font-size: 1.6rem; }
+    .price-new .currency { font-size: 0.9rem; }
+  }
+
+  /* i18n hidden */
+  [data-lang] { display: none; }
+  [data-lang].active { display: contents; }
+  span[data-lang].active { display: inline; }
+  li[data-lang].active { display: flex; }
+  div[data-lang].active { display: block; }
+</style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav>
+  <div class="nav-inner">
+    <a class="nav-logo" href="#"><span>VLG</span>Parser</a>
+    <ul class="nav-links">
+      <li><a href="#features" data-i18n="nav_features">Функции</a></li>
+      <li><a href="#screenshots" data-i18n="nav_screenshots">Скриншоты</a></li>
+      <li><a href="#pricing" data-i18n="nav_pricing">Цены</a></li>
+      <li><a href="#about" data-i18n="nav_about">О разработчике</a></li>
+      <li><a href="#faq" data-i18n="nav_faq">FAQ</a></li>
+      <li>
+        <div class="lang-switcher">
+          <button class="lang-btn active" onclick="setLang('ru')">RU</button>
+          <button class="lang-btn" onclick="setLang('kz')">KZ</button>
+          <button class="lang-btn" onclick="setLang('en')">EN</button>
+        </div>
+      </li>
+      <li><a class="nav-cta" href="https://t.me/Roscers" target="_blank" data-i18n="nav_buy">Связаться</a></li>
+    </ul>
+    <button class="hamburger" onclick="toggleMenu()">☰</button>
+  </div>
+</nav>
+
+<div class="mobile-menu" id="mobileMenu">
+  <a href="#features" onclick="toggleMenu()" data-i18n="nav_features">Функции</a>
+  <a href="#screenshots" onclick="toggleMenu()" data-i18n="nav_screenshots">Скриншоты</a>
+  <a href="#pricing" onclick="toggleMenu()" data-i18n="nav_pricing">Цены</a>
+  <a href="#about" onclick="toggleMenu()" data-i18n="nav_about">О разработчике</a>
+  <a href="#faq" onclick="toggleMenu()" data-i18n="nav_faq">FAQ</a>
+  <div class="lang-switcher">
+    <button class="lang-btn active" onclick="setLang('ru'); toggleMenu();">RU</button>
+    <button class="lang-btn" onclick="setLang('kz'); toggleMenu();">KZ</button>
+    <button class="lang-btn" onclick="setLang('en'); toggleMenu();">EN</button>
+  </div>
+  <a href="https://t.me/Roscers" target="_blank" data-i18n="nav_buy">Связаться</a>
+</div>
+
+<!-- HERO -->
+<section class="hero">
+  <div class="hero-bg"></div>
+  <div class="hero-grid"></div>
+  <div class="hero-inner">
+    <div>
+      <div class="hero-badge fade-in"><div class="badge-dot"></div><span data-i18n="hero_badge">Работает 24/7 вместо вас</span></div>
+      <h1 class="fade-in">
+        <span data-i18n="hero_h1a">Автопарсер</span> <span class="accent">OLX.kz</span><br>
+        <span data-i18n="hero_h1b">который не спит</span>
+      </h1>
+      <p class="hero-sub fade-in" data-i18n="hero_sub">
+        Программа следит за новыми объявлениями, мгновенно уведомляет в Telegram и сама пишет продавцам. Вы первым узнаёте о выгодных предложениях — пока конкуренты обновляют страницу вручную.
+      </p>
+      <div class="hero-actions fade-in">
+        <a class="btn-primary" href="https://t.me/Roscers" target="_blank">
+          <span data-i18n="hero_cta1">Получить доступ</span> →
+        </a>
+        <a class="btn-secondary" href="#screenshots" data-i18n="hero_cta2">Посмотреть программу</a>
+      </div>
+      <div class="hero-stats fade-in">
+        <div class="stat-item">
+          <span class="stat-num">24/7</span>
+          <span class="stat-label" data-i18n="stat1">Мониторинг</span>
+        </div>
+        <div class="stat-item">
+          <span class="stat-num">&lt;1 мин</span>
+          <span class="stat-label" data-i18n="stat2">Скорость реакции</span>
+        </div>
+        <div class="stat-item">
+          <span class="stat-num">100+</span>
+          <span class="stat-label" data-i18n="stat3">Страниц за раз</span>
+        </div>
+      </div>
+    </div>
+    <div class="hero-visual fade-in">
+      <div class="screen-mockup">
+        <div class="screen-titlebar">
+          <div class="dot red"></div><div class="dot yellow"></div><div class="dot green"></div>
+          <span style="font-size:0.75rem;color:var(--text3);margin-left:8px;">VLGParser OLX.kz</span>
+        </div>
+        <img src="images/seewindow.png" alt="Главное окно программы" class="screen-img"
+          onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">
+        <div class="screen-img placeholder" style="display:none;">
+          <span>📸</span><span>seewindow.png</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- HOW IT WORKS -->
+<section id="how">
+  <div class="container">
+    <p class="section-label fade-in" data-i18n="how_label">Как это работает</p>
+    <h2 class="section-title fade-in" data-i18n="how_title">Три шага до результата</h2>
+    <p class="section-sub fade-in" data-i18n="how_sub">Настройте один раз — программа работает бесконечно, пока вы занимаетесь другими делами.</p>
+    <div class="how-grid">
+      <div class="how-card fade-in">
+        <div class="how-num">01</div>
+        <h3 data-i18n="how1_h">Настройте поиск</h3>
+        <p data-i18n="how1_p">Введите ключевое слово, выберите город, диапазон цен и категорию. Можно добавить сколько угодно запросов в список слежки.</p>
+      </div>
+      <div class="how-card fade-in">
+        <div class="how-num">02</div>
+        <h3 data-i18n="how2_h">Получайте уведомления</h3>
+        <p data-i18n="how2_p">Как только появляется новое объявление — вы мгновенно получаете сообщение в Telegram с названием, ценой и ссылкой.</p>
+      </div>
+      <div class="how-card fade-in">
+        <div class="how-num">03</div>
+        <h3 data-i18n="how3_h">Программа пишет первой</h3>
+        <p data-i18n="how3_p">Включите автомессенджер — программа сама откроет объявление и отправит сообщение продавцу от вашего имени по вашему шаблону.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- FEATURES -->
+<section class="features-section" id="features">
+  <div class="container">
+    <p class="section-label fade-in" data-i18n="feat_label">Возможности</p>
+    <h2 class="section-title fade-in" data-i18n="feat_title">Всё что нужно — уже внутри</h2>
+    <div class="features-grid">
+      <div class="features-list">
+        <div class="feature-item active fade-in" onclick="showFeatureImg('mainpagefull.png', this)">
+          <div class="feature-icon">🔍</div>
+          <div>
+            <h4 data-i18n="f1_h">Умный парсинг</h4>
+            <p data-i18n="f1_p">Поиск по ключевым словам, фильтр только в заголовке, категории, город, цена, тип продавца, сортировка. До 100 страниц за раз.</p>
+          </div>
+        </div>
+        <div class="feature-item fade-in" onclick="showFeatureImg('seewindow.png', this)">
+          <div class="feature-icon">👁</div>
+          <div>
+            <h4 data-i18n="f2_h">Слежка за объявлениями</h4>
+            <p data-i18n="f2_p">Добавляйте запросы в список мониторинга. Программа проверяет с интервалом от 1 минуты и не дублирует уже виденные объявления.</p>
+          </div>
+        </div>
+        <div class="feature-item fade-in" onclick="showFeatureImg('automessage.png', this)">
+          <div class="feature-icon">📨</div>
+          <div>
+            <h4 data-i18n="f3_h">Автомессенджер</h4>
+            <p data-i18n="f3_p">Шаблоны с плейсхолдерами (название, цена, ссылка). Умная защита от спама, обработка дневного лимита OLX, очередь в фоне.</p>
+          </div>
+        </div>
+        <div class="feature-item fade-in" onclick="showFeatureImg('spamguard.png', this)">
+          <div class="feature-icon">🛡</div>
+          <div>
+            <h4 data-i18n="f4_h">Spam Guard</h4>
+            <p data-i18n="f4_p">Если накопилось много объявлений — программа спросит подтверждение. Отправить все, первые 30 или отменить. Защита от случайных ошибок.</p>
+          </div>
+        </div>
+        <div class="feature-item fade-in" onclick="showFeatureImg('tgsettgins.png', this)">
+          <div class="feature-icon">💬</div>
+          <div>
+            <h4 data-i18n="f5_h">Telegram-уведомления</h4>
+            <p data-i18n="f5_p">Мгновенные оповещения прямо в телефон. Настройка токена и chat_id — и всё работает автоматически.</p>
+          </div>
+        </div>
+        <div class="feature-item fade-in" onclick="showFeatureImg('mainpagefull.png', this)">
+          <div class="feature-icon">💾</div>
+          <div>
+            <h4 data-i18n="f6_h">Пресеты и экспорт</h4>
+            <p data-i18n="f6_p">Сохраняйте часто используемые настройки поиска. Экспортируйте результаты в JSON для дальнейшей обработки.</p>
+          </div>
+        </div>
+      </div>
+      <div class="features-visual fade-in">
+        <div class="screen-mockup">
+          <div class="screen-titlebar">
+            <div class="dot red"></div><div class="dot yellow"></div><div class="dot green"></div>
+            <span id="featureImgLabel" style="font-size:0.75rem;color:var(--text3);margin-left:8px;">mainpagefull.png</span>
+          </div>
+          <img id="featureImg" src="images/mainpagefull.png" alt="Скриншот функции" style="width:100%;display:block;object-fit:cover;"
+            onerror="this.style.display='none';document.getElementById('featureImgPlaceholder').style.display='flex'">
+          <div id="featureImgPlaceholder" style="display:none;min-height:320px;background:var(--bg4);align-items:center;justify-content:center;color:var(--text3);font-size:0.8rem;flex-direction:column;gap:6px;">
+            <span>📸</span><span>mainpagefull.png</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- SCREENSHOTS -->
+<section class="screenshots-section" id="screenshots">
+  <div class="container">
+    <div class="screenshots-header">
+      <p class="section-label fade-in" data-i18n="screens_label">Смотрите сами</p>
+      <h2 class="section-title fade-in" data-i18n="screens_title">Интерфейс программы</h2>
+    </div>
+    <div class="screenshots-grid">
+      <div class="screenshot-card fade-in" onclick="openLightbox('images/mainpage.png')">
+        <img src="images/mainpage.png" alt="Главная страница">
+        <div class="screenshot-caption">
+          <h4 data-i18n="sc1_h">Главное окно</h4>
+          <p data-i18n="sc1_p">Поиск и настройки фильтров</p>
+        </div>
+      </div>
+      <div class="screenshot-card fade-in" onclick="openLightbox('images/seewindow.png')">
+        <img src="images/seewindow.png" alt="Окно слежки">
+        <div class="screenshot-caption">
+          <h4 data-i18n="sc2_h">Окно слежки</h4>
+          <p data-i18n="sc2_p">Список запросов для мониторинга</p>
+        </div>
+      </div>
+      <div class="screenshot-card fade-in" onclick="openLightbox('images/seeitems.png')">
+        <img src="images/seeitems.png" alt="Объявления">
+        <div class="screenshot-caption">
+          <h4 data-i18n="sc3_h">Результаты</h4>
+          <p data-i18n="sc3_p">Найденные объявления</p>
+        </div>
+      </div>
+      <div class="screenshot-card fade-in" onclick="openLightbox('images/automessage.png')">
+        <img src="images/automessage.png" alt="Автомессенджер">
+        <div class="screenshot-caption">
+          <h4 data-i18n="sc4_h">Автомессенджер</h4>
+          <p data-i18n="sc4_p">Настройка автоматических сообщений</p>
+        </div>
+      </div>
+      <div class="screenshot-card fade-in" onclick="openLightbox('images/spamguard.png')">
+        <img src="images/spamguard.png" alt="Spam Guard">
+        <div class="screenshot-caption">
+          <h4 data-i18n="sc5_h">Spam Guard</h4>
+          <p data-i18n="sc5_p">Защита от массовых отправок</p>
+        </div>
+      </div>
+      <div class="screenshot-card fade-in" onclick="openLightbox('images/tgsettgins.png')">
+        <img src="images/tgsettgins.png" alt="Telegram настройки">
+        <div class="screenshot-caption">
+          <h4 data-i18n="sc6_h">Telegram настройки</h4>
+          <p data-i18n="sc6_p">Подключение уведомлений</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Lightbox -->
+<div class="lightbox" id="lightbox" onclick="closeLightbox()">
+  <button class="lightbox-close" onclick="closeLightbox()">×</button>
+  <img id="lightboxImg" src="" alt="Скриншот">
+</div>
+
+<!-- PRICING -->
+<section class="pricing-section" id="pricing">
+  <div class="container">
+    <p class="section-label fade-in" data-i18n="pricing_label">Тарифы</p>
+    <h2 class="section-title fade-in" data-i18n="pricing_title">Выберите свой план</h2>
+    <div class="pricing-grid">
+      <div class="price-card fade-in">
+        <div class="price-tag" data-i18n="tag_promo">АКЦИЯ</div>
+        <div class="price-period" data-i18n="period_month">1 месяц</div>
+        <div class="price-old" data-i18n="old_month">4 000 ₸</div>
+        <div class="price-new">
+          2 200<span class="currency" data-i18n="currency_month"> ₸/мес</span>
+        </div>
+        <div class="price-discount" data-i18n="discount_month">-45%</div>
+        <ul class="price-features">
+          <li data-i18n="feat_access">Полный доступ</li>
+          <li data-i18n="feat_updates">Бесплатные обновления</li>
+          <li data-i18n="feat_support">Тех. поддержка</li>
+        </ul>
+        <a href="https://t.me/Roscers" class="price-btn" data-i18n="btn_contact">Связаться</a>
+      </div>
+
+      <div class="price-card featured fade-in">
+        <div class="price-tag" data-i18n="tag_popular">ПОПУЛЯРНЫЙ</div>
+        <div class="price-period" data-i18n="period_3month">3 месяца</div>
+        <div class="price-old" data-i18n="old_3month">12 000 ₸</div>
+        <div class="price-new">
+          5 800<span class="currency" data-i18n="currency_3month"> ₸</span>
+        </div>
+        <div class="price-discount" data-i18n="discount_3month">-52%</div>
+        <ul class="price-features">
+          <li data-i18n="feat_access">Полный доступ</li>
+          <li data-i18n="feat_updates">Бесплатные обновления</li>
+          <li data-i18n="feat_support">Приоритетная поддержка</li>
+          <li data-i18n="feat_save">Экономия 6 200 ₸</li>
+        </ul>
+        <a href="https://t.me/Roscers" class="price-btn" data-i18n="btn_contact">Связаться</a>
+      </div>
+
+      <div class="price-card fade-in">
+        <div class="price-period" data-i18n="period_6month">6 месяцев</div>
+        <div class="price-old" data-i18n="old_6month">24 000 ₸</div>
+        <div class="price-new">
+          10 500<span class="currency" data-i18n="currency_6month"> ₸</span>
+        </div>
+        <div class="price-discount" data-i18n="discount_6month">-56%</div>
+        <ul class="price-features">
+          <li data-i18n="feat_access">Полный доступ</li>
+          <li data-i18n="feat_updates">Бесплатные обновления</li>
+          <li data-i18n="feat_support">Приоритетная поддержка</li>
+          <li data-i18n="feat_save6">Экономия 13 500 ₸</li>
+        </ul>
+        <a href="https://t.me/Roscers" class="price-btn" data-i18n="btn_contact">Связаться</a>
+      </div>
+
+      <div class="price-card fade-in">
+        <div class="price-period" data-i18n="period_year">1 год</div>
+        <div class="price-old" data-i18n="old_year">48 000 ₸</div>
+        <div class="price-new">
+          18 000<span class="currency" data-i18n="currency_year"> ₸</span>
+        </div>
+        <div class="price-discount" data-i18n="discount_year">-63%</div>
+        <ul class="price-features">
+          <li data-i18n="feat_access">Полный доступ</li>
+          <li data-i18n="feat_updates">Бесплатные обновления</li>
+          <li data-i18n="feat_support">VIP поддержка</li>
+          <li data-i18n="feat_save_year">Экономия 30 000 ₸</li>
+        </ul>
+        <a href="https://t.me/Roscers" class="price-btn" data-i18n="btn_contact">Связаться</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- HOW TO BUY -->
+<section id="howtobuy">
+  <div class="container">
+    <p class="section-label fade-in" data-i18n="buy_label">Как получить</p>
+    <h2 class="section-title fade-in" data-i18n="buy_title">Получите свой ключ за 4 шага</h2>
+    <div class="buy-steps">
+      <div class="buy-step fade-in">
+        <div class="buy-step-num">01</div>
+        <h4 data-i18n="buy1_h">Свяжитесь со мной</h4>
+        <p data-i18n="buy1_p">Напишите в Telegram или WhatsApp о покупке программы. Укажите желаемый тариф.</p>
+      </div>
+      <div class="buy-step fade-in">
+        <div class="buy-step-num">02</div>
+        <h4 data-i18n="buy2_h">Получите программу</h4>
+        <p data-i18n="buy2_p">Я отправлю вам последнюю версию в формате 7zip. Распакуйте архив с помощью WinRAR или 7-Zip.</p>
+      </div>
+      <div class="buy-step fade-in">
+        <div class="buy-step-num">03</div>
+        <h4 data-i18n="buy3_h">Откройте и скопируйте</h4>
+        <p data-i18n="buy3_p">Запустите программу, скопируйте ваш <code>Machine ID</code> и отправьте его мне в личные сообщения.</p>
+      </div>
+      <div class="buy-step fade-in">
+        <div class="buy-step-num">04</div>
+        <h4 data-i18n="buy4_h">Выберите вариант</h4>
+        <p data-i18n="buy4_p">Можете сразу оплатить выбранный пакет или запросить тестовый ключ на 1 день для проверки функционала.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- REVIEWS -->
+<section id="reviews">
+  <div class="container">
+    <p class="section-label fade-in" data-i18n="reviews_label">Отзывы</p>
+    <h2 class="section-title fade-in" data-i18n="reviews_title">Что говорят пользователи</h2>
+    <div class="reviews-grid">
+      <div class="review-card fade-in">
+        <div class="review-stars">★★★★★</div>
+        <p class="review-text" data-i18n="r1_text">«Раньше я сидел и обновлял OLX каждые 10 минут. Теперь программа делает это за меня, а я занимаюсь другими делами. Очень удобно!»</p>
+        <div class="review-author">
+          <div class="review-avatar">А</div>
+          <div>
+            <div class="review-name" data-i18n="r1_name">Алмас</div>
+            <div class="review-city" data-i18n="r1_city">Алматы</div>
+          </div>
+        </div>
+      </div>
+      <div class="review-card fade-in">
+        <div class="review-stars">★★★★★</div>
+        <p class="review-text" data-i18n="r2_text">«Автомессенджер — просто находка! Я первым пишу продавцам, пока остальные только видят объявление. Успел купить машину по отличной цене.»</p>
+        <div class="review-author">
+          <div class="review-avatar">Д</div>
+          <div>
+            <div class="review-name" data-i18n="r2_name">Данияр</div>
+            <div class="review-city" data-i18n="r2_city">Астана</div>
+          </div>
+        </div>
+      </div>
+      <div class="review-card fade-in">
+        <div class="review-stars">★★★★★</div>
+        <p class="review-text" data-i18n="r3_text">«Уведомления в Telegram приходят моментально. За неделю нашёл квартиру, которую искал месяцами. Программа себя окупила за день!»</p>
+        <div class="review-author">
+          <div class="review-avatar">Е</div>
+          <div>
+            <div class="review-name" data-i18n="r3_name">Елена</div>
+            <div class="review-city" data-i18n="r3_city">Шымкент</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ABOUT -->
+<section class="about-section" id="about">
+  <div class="container">
+    <div class="about-inner">
+      <div class="about-photo fade-in">
+        <img src="images/myphoto.png" alt="Разработчик"
+          onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">
+        <div class="about-photo-placeholder" style="display:none;">
+          👤 myphoto.png
+        </div>
+        <div class="about-badge">
+          <p data-i18n="badge_role">Разработчик</p>
+          <strong data-i18n="badge_exp">Опыт 5+ лет</strong>
+        </div>
+      </div>
+      <div class="about-content fade-in">
+        <p class="section-label" data-i18n="about_label">О разработчике</p>
+        <h2 class="section-title" data-i18n="about_title">Привет! Я Ростислав</h2>
+        <p data-i18n="about_p1">Я создал VLGParser, потому что сам искал квартиру на OLX и понял, насколько это утомительно — постоянно обновлять страницу в надежде поймать свежее объявление.</p>
+        <p data-i18n="about_p2">Программа работает стабильно с 2021 года и помогла сотням людей найти то, что они искали: квартиры, машины, технику, работу. Я постоянно обновляю функционал и добавляю новые возможности на основе отзывов пользователей.</p>
+        <p data-i18n="about_p3">Готов ответить на любые вопросы и помочь с настройкой. Пишите!</p>
+        <div class="about-contacts">
+          <a href="https://t.me/Roscers" class="contact-link" target="_blank">
+            <span class="contact-icon">📱</span>
+            <span data-i18n="contact_tg">Telegram: @Roscers</span>
+          </a>
+          <a href="https://wa.me/77774044999" class="contact-link" target="_blank">
+            <span class="contact-icon">💬</span>
+            <span data-i18n="contact_wa">WhatsApp: +7 777 404 49 99</span>
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- FAQ -->
+<section id="faq">
+  <div class="container">
+    <p class="section-label fade-in" data-i18n="faq_label">FAQ</p>
+    <h2 class="section-title fade-in" data-i18n="faq_title">Частые вопросы</h2>
+    <div class="faq-list">
+      <div class="faq-item fade-in">
+        <button class="faq-q" onclick="toggleFaq(this)">
+          <span data-i18n="faq1_q">Как быстро приходят уведомления?</span>
+          <span class="faq-chevron">▼</span>
+        </button>
+        <div class="faq-a" data-i18n="faq1_a">
+          Бот отправляет уведомления в течение 2-7 минут с момента появления объявления на главной странице раздела. Обратите внимание: на OLX есть модерация, поэтому объявление попадает в раздел не сразу после создания автором.
+        </div>
+      </div>
+
+      <div class="faq-item fade-in">
+        <button class="faq-q" onclick="toggleFaq(this)">
+          <span data-i18n="faq2_q">Программа работает круглосуточно?</span>
+          <span class="faq-chevron">▼</span>
+        </button>
+        <div class="faq-a" data-i18n="faq2_a">
+          Нет, программа работает только когда запущена на вашем компьютере. Для круглосуточной работы потребуется VPS-сервер.
+        </div>
+      </div>
+
+      <div class="faq-item fade-in">
+        <button class="faq-q" onclick="toggleFaq(this)">
+          <span data-i18n="faq3_q">Можно ли протестировать перед покупкой?</span>
+          <span class="faq-chevron">▼</span>
+        </button>
+        <div class="faq-a" data-i18n="faq3_a">
+          Да, я предоставляю тестовый ключ на 1 день, чтобы вы могли оценить все возможности программы.
+        </div>
+      </div>
+
+      <div class="faq-item fade-in">
+        <button class="faq-q" onclick="toggleFaq(this)">
+          <span data-i18n="faq4_q">На скольких устройствах можно использовать?</span>
+          <span class="faq-chevron">▼</span>
+        </button>
+        <div class="faq-a" data-i18n="faq4_a">
+          Ключ привязывается к Machine ID вашего компьютера. Для использования на нескольких устройствах нужны отдельные ключи.
+        </div>
+      </div>
+
+      <div class="faq-item fade-in">
+        <button class="faq-q" onclick="toggleFaq(this)">
+          <span data-i18n="faq5_q">Безопасно ли использовать программу?</span>
+          <span class="faq-chevron">▼</span>
+        </button>
+        <div class="faq-a" data-i18n="faq5_a">
+          Да, программа работает локально на вашем компьютере. Все действия выполняются от вашего имени, как будто вы делаете это вручную.
+        </div>
+      </div>
+
+      <div class="faq-item fade-in">
+        <button class="faq-q" onclick="toggleFaq(this)">
+          <span data-i18n="faq6_q">Что если программа перестанет работать?</span>
+          <span class="faq-chevron">▼</span>
+        </button>
+        <div class="faq-a" data-i18n="faq6_a">
+          Я регулярно обновляю программу при изменениях на OLX. Все обновления бесплатны в течение срока действия вашей подписки.
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- CTA -->
+<section class="cta-section">
+  <div class="cta-bg"></div>
+  <div class="container fade-in">
+    <h2 data-i18n="cta_h">Готовы начать?</h2>
+    <p data-i18n="cta_p">Присоединяйтесь к сотням пользователей, которые уже экономят своё время с VLGParser</p>
+    <div class="cta-actions">
+      <a class="btn-primary" href="https://t.me/Roscers" target="_blank">
+        <span data-i18n="cta_btn">Связаться в Telegram</span> →
+      </a>
+      <a class="btn-secondary" href="#pricing" data-i18n="cta_btn2">Посмотреть цены</a>
+    </div>
+  </div>
+</section>
+
+<!-- FOOTER -->
+<footer>
+  <div class="footer-inner">
+    <a class="footer-logo" href="#"><span>VLG</span>Parser</a>
+    <p>© 2026 VLGParser. <span data-i18n="footer_rights">Все права защищены.</span></p>
+  </div>
+</footer>
+
+<script>
+// Mobile menu
+function toggleMenu() {
+  const menu = document.getElementById('mobileMenu');
+  menu.classList.toggle('open');
+}
+
+// FAQ
+function toggleFaq(btn) {
+  btn.parentElement.classList.toggle('open');
+}
+
+// Feature img switcher
+function showFeatureImg(img, item) {
+  document.querySelectorAll('.feature-item').forEach(el => el.classList.remove('active'));
+  item.classList.add('active');
+  document.getElementById('featureImg').src = 'images/' + img;
+  document.getElementById('featureImgLabel').textContent = img;
+}
+
+// Lightbox
+function openLightbox(src) {
+  document.getElementById('lightboxImg').src = src;
+  document.getElementById('lightbox').classList.add('open');
+}
+function closeLightbox() {
+  document.getElementById('lightbox').classList.remove('open');
+}
+
+// Fade-in animations
+const observerOptions = { threshold: 0.1, rootMargin: '0px 0px -50px 0px' };
+const observer = new IntersectionObserver((entries) => {
+  entries.forEach(entry => {
+    if (entry.isIntersecting) {
+      entry.target.classList.add('visible');
+    }
+  });
+}, observerOptions);
+
+document.addEventListener('DOMContentLoaded', () => {
+  document.querySelectorAll('.fade-in').forEach(el => observer.observe(el));
+});
+
+// i18n translations
+const translations = {
+  ru: {
+    nav_features: 'Функции',
+    nav_screenshots: 'Скриншоты',
+    nav_pricing: 'Цены',
+    nav_about: 'О разработчике',
+    nav_faq: 'FAQ',
+    nav_buy: 'Связаться',
+    hero_badge: 'Работает 24/7 вместо вас',
+    hero_h1a: 'Автопарсер',
+    hero_h1b: 'который не спит',
+    hero_sub: 'Программа следит за новыми объявлениями, мгновенно уведомляет в Telegram и сама пишет продавцам. Вы первым узнаёте о выгодных предложениях — пока конкуренты обновляют страницу вручную.',
+    hero_cta1: 'Получить доступ',
+    hero_cta2: 'Посмотреть программу',
+    stat1: 'Мониторинг',
+    stat2: 'Скорость реакции',
+    stat3: 'Страниц за раз',
+    how_label: 'Как это работает',
+    how_title: 'Три шага до результата',
+    how_sub: 'Настройте один раз — программа работает бесконечно, пока вы занимаетесь другими делами.',
+    how1_h: 'Настройте поиск',
+    how1_p: 'Введите ключевое слово, выберите город, диапазон цен и категорию. Можно добавить сколько угодно запросов в список слежки.',
+    how2_h: 'Получайте уведомления',
+    how2_p: 'Как только появляется новое объявление — вы мгновенно получаете сообщение в Telegram с названием, ценой и ссылкой.',
+    how3_h: 'Программа пишет первой',
+    how3_p: 'Включите автомессенджер — программа сама откроет объявление и отправит сообщение продавцу от вашего имени по вашему шаблону.',
+    feat_label: 'Возможности',
+    feat_title: 'Всё что нужно — уже внутри',
+    f1_h: 'Умный парсинг',
+    f1_p: 'Поиск по ключевым словам, фильтр только в заголовке, категории, город, цена, тип продавца, сортировка. До 100 страниц за раз.',
+    f2_h: 'Слежка за объявлениями',
+    f2_p: 'Добавляйте запросы в список мониторинга. Программа проверяет с интервалом от 1 минуты и не дублирует уже виденные объявления.',
+    f3_h: 'Автомессенджер',
+    f3_p: 'Шаблоны с плейсхолдерами (название, цена, ссылка). Умная защита от спама, обработка дневного лимита OLX, очередь в фоне.',
+    f4_h: 'Spam Guard',
+    f4_p: 'Если накопилось много объявлений — программа спросит подтверждение. Отправить все, первые 30 или отменить. Защита от случайных ошибок.',
+    f5_h: 'Telegram-уведомления',
+    f5_p: 'Мгновенные оповещения прямо в телефон. Настройка токена и chat_id — и всё работает автоматически.',
+    f6_h: 'Пресеты и экспорт',
+    f6_p: 'Сохраняйте часто используемые настройки поиска. Экспортируйте результаты в JSON для дальнейшей обработки.',
+    screens_label: 'Смотрите сами',
+    screens_title: 'Интерфейс программы',
+    sc1_h: 'Главное окно',
+    sc1_p: 'Поиск и настройки фильтров',
+    sc2_h: 'Окно слежки',
+    sc2_p: 'Список запросов для мониторинга',
+    sc3_h: 'Результаты',
+    sc3_p: 'Найденные объявления',
+    sc4_h: 'Автомессенджер',
+    sc4_p: 'Настройка автоматических сообщений',
+    sc5_h: 'Spam Guard',
+    sc5_p: 'Защита от массовых отправок',
+    sc6_h: 'Telegram настройки',
+    sc6_p: 'Подключение уведомлений',
+    pricing_label: 'Тарифы',
+    pricing_title: 'Выберите свой план',
+    tag_promo: 'АКЦИЯ',
+    tag_popular: 'ПОПУЛЯРНЫЙ',
+    period_month: '1 месяц',
+    period_3month: '3 месяца',
+    period_6month: '6 месяцев',
+    period_year: '1 год',
+    old_month: '4 000 ₸',
+    old_3month: '12 000 ₸',
+    old_6month: '24 000 ₸',
+    old_year: '48 000 ₸',
+    currency_month: ' ₸/мес',
+    currency_3month: ' ₸',
+    currency_6month: ' ₸',
+    currency_year: ' ₸',
+    discount_month: '-45%',
+    discount_3month: '-52%',
+    discount_6month: '-56%',
+    discount_year: '-63%',
+    feat_access: 'Полный доступ',
+    feat_updates: 'Бесплатные обновления',
+    feat_support: 'Тех. поддержка',
+    feat_save: 'Экономия 6 200 ₸',
+    feat_save6: 'Экономия 13 500 ₸',
+    feat_save_year: 'Экономия 30 000 ₸',
+    btn_contact: 'Связаться',
+    buy_label: 'Как получить',
+    buy_title: 'Получите свой ключ за 4 шага',
+    buy1_h: 'Свяжитесь со мной',
+    buy1_p: 'Напишите в Telegram или WhatsApp о покупке программы. Укажите желаемый тариф.',
+    buy2_h: 'Получите программу',
+    buy2_p: 'Я отправлю вам последнюю версию в формате 7zip. Распакуйте архив с помощью WinRAR или 7-Zip.',
+    buy3_h: 'Откройте и скопируйте',
+    buy3_p: 'Запустите программу, скопируйте ваш Machine ID и отправьте его мне в личные сообщения.',
+    buy4_h: 'Выберите вариант',
+    buy4_p: 'Можете сразу оплатить выбранный пакет или запросить тестовый ключ на 1 день для проверки функционала.',
+    reviews_label: 'Отзывы',
+    reviews_title: 'Что говорят пользователи',
+    r1_text: '«Раньше я сидел и обновлял OLX каждые 10 минут. Теперь программа делает это за меня, а я занимаюсь другими делами. Очень удобно!»',
+    r1_name: 'Алмас',
+    r1_city: 'Алматы',
+    r2_text: '«Автомессенджер — просто находка! Я первым пишу продавцам, пока остальные только видят объявление. Успел купить машину по отличной цене.»',
+    r2_name: 'Данияр',
+    r2_city: 'Астана',
+    r3_text: '«Уведомления в Telegram приходят моментально. За неделю нашёл квартиру, которую искал месяцами. Программа себя окупила за день!»',
+    r3_name: 'Елена',
+    r3_city: 'Шымкент',
+    about_label: 'О разработчике',
+    about_title: 'Привет! Я Ростислав',
+    about_p1: 'Я создал VLGParser, потому что сам искал квартиру на OLX и понял, насколько это утомительно — постоянно обновлять страницу в надежде поймать свежее объявление.',
+    about_p2: 'Программа работает стабильно с 2021 года и помогла сотням людей найти то, что они искали: квартиры, машины, технику, работу. Я постоянно обновляю функционал и добавляю новые возможности на основе отзывов пользователей.',
+    about_p3: 'Готов ответить на любые вопросы и помочь с настройкой. Пишите!',
+    badge_role: 'Разработчик',
+    badge_exp: 'Опыт 5+ лет',
+    contact_tg: 'Telegram: @Roscers',
+    contact_wa: 'WhatsApp: +7 777 404 49 99',
+    faq_label: 'FAQ',
+    faq_title: 'Частые вопросы',
+    faq1_q: 'Как быстро приходят уведомления?',
+    faq1_a: 'Бот отправляет уведомления в течение 2-7 минут с момента появления объявления на главной странице раздела. Обратите внимание: на OLX есть модерация, поэтому объявление попадает в раздел не сразу после создания автором.',
+    faq2_q: 'Программа работает круглосуточно?',
+    faq2_a: 'Нет, программа работает только когда запущена на вашем компьютере. Для круглосуточной работы потребуется VPS-сервер.',
+    faq3_q: 'Можно ли протестировать перед покупкой?',
+    faq3_a: 'Да, я предоставляю тестовый ключ на 1 день, чтобы вы могли оценить все возможности программы.',
+    faq4_q: 'На скольких устройствах можно использовать?',
+    faq4_a: 'Ключ привязывается к Machine ID вашего компьютера. Для использования на нескольких устройствах нужны отдельные ключи.',
+    faq5_q: 'Безопасно ли использовать программу?',
+    faq5_a: 'Да, программа работает локально на вашем компьютере. Все действия выполняются от вашего имени, как будто вы делаете это вручную.',
+    faq6_q: 'Что если программа перестанет работать?',
+    faq6_a: 'Я регулярно обновляю программу при изменениях на OLX. Все обновления бесплатны в течение срока действия вашей подписки.',
+    cta_h: 'Готовы начать?',
+    cta_p: 'Присоединяйтесь к сотням пользователей, которые уже экономят своё время с VLGParser',
+    cta_btn: 'Связаться в Telegram',
+    cta_btn2: 'Посмотреть цены',
+    footer_rights: 'Все права защищены.'
+  },
+  kz: {
+    nav_features: 'Мүмкіндіктер',
+    nav_screenshots: 'Скриншоттар',
+    nav_pricing: 'Бағалар',
+    nav_about: 'Әзірлеуші туралы',
+    nav_faq: 'Сұрақтар',
+    nav_buy: 'Байланысу',
+    hero_badge: '24/7 сіздің орныңызға жұмыс істейді',
+    hero_h1a: 'Автопарсер',
+    hero_h1b: 'ұйықтамайды',
+    hero_sub: 'Бағдарлама жаңа жарнамаларды қадағалайды, Telegram арқылы бірден хабарлайды және сатушыларға өзі жазады. Сіз бәсекелестер бетті қолмен жаңартып жатқанда, пайдалы ұсыныстар туралы біріншіден білесіз.',
+    hero_cta1: 'Қолжетімділік алу',
+    hero_cta2: 'Бағдарламаны көру',
+    stat1: 'Мониторинг',
+    stat2: 'Жауап жылдамдығы',
+    stat3: 'Бет бір рет',
+    how_label: 'Бұл қалай жұмыс істейді',
+    how_title: 'Нәтижеге дейін үш қадам',
+    how_sub: 'Бір рет баптаңыз — бағдарлама мәңгі жұмыс істейді, сіз басқа істермен айналысасыз.',
+    how1_h: 'Іздеуді баптаңыз',
+    how1_p: 'Кілт сөзді енгізіңіз, қаланы, бағаны және санатты таңдаңыз. Бақылау тізіміне қанша қалаған сұрау қоса аласыз.',
+    how2_h: 'Хабарламаларды алыңыз',
+    how2_p: 'Жаңа жарнама пайда болғанда — сіз бірден Telegram-да атауы, бағасы және сілтемесі бар хабарлама аласыз.',
+    how3_h: 'Бағдарлама бірінші жазады',
+    how3_p: 'Автомессенджерді қосыңыз — бағдарлама өзі жарнаманы ашып, сатушыға сіздің атыңыздан сіздің үлгіңіз бойынша хабар жібереді.',
+    feat_label: 'Мүмкіндіктер',
+    feat_title: 'Барлығы ішінде',
+    f1_h: 'Ақылды парсинг',
+    f1_p: 'Кілт сөздер бойынша іздеу, тек тақырыпта сүзгі, санаттар, қала, баға, сатушы түрі, сұрыптау. Бір рет 100 бетке дейін.',
+    f2_h: 'Жарнамалар бақылауы',
+    f2_p: 'Сұрауларды мониторинг тізіміне қосыңыз. Бағдарлама 1 минуттан бастап аралықпен тексеріп, көрген жарнамаларды қайталамайды.',
+    f3_h: 'Автомессенджер',
+    f3_p: 'Толтырғыштармен үлгілер (атауы, бағасы, сілтемесі). Спамнан ақылды қорғау, OLX күндізгі лимитін өңдеу, артта кезек.',
+    f4_h: 'Spam Guard',
+    f4_p: 'Егер көп жарнама жиналса — бағдарлама растауды сұрайды. Барлығын жіберу, алғашқы 30 немесе болдырмау. Кездейсоқ қателерден қорғау.',
+    f5_h: 'Telegram хабарламалары',
+    f5_p: 'Телефонға бірден хабарламалар. Токен мен chat_id баптау — және бәрі автоматты түрде жұмыс істейді.',
+    f6_h: 'Пресеттер және экспорт',
+    f6_p: 'Жиі қолданылатын іздеу параметрлерін сақтаңыз. Нәтижелерді JSON форматында одан әрі өңдеу үшін экспорттаңыз.',
+    screens_label: 'Өзіңіз көріңіз',
+    screens_title: 'Бағдарлама интерфейсі',
+    sc1_h: 'Басты терезе',
+    sc1_p: 'Іздеу және сүзгі параметрлері',
+    sc2_h: 'Бақылау терезесі',
+    sc2_p: 'Мониторинг үшін сұраулар тізімі',
+    sc3_h: 'Нәтижелер',
+    sc3_p: 'Табылған жарнамалар',
+    sc4_h: 'Автомессенджер',
+    sc4_p: 'Автоматты хабарламаларды баптау',
+    sc5_h: 'Spam Guard',
+    sc5_p: 'Жаппай жіберуден қорғау',
+    sc6_h: 'Telegram параметрлері',
+    sc6_p: 'Хабарламаларды қосу',
+    pricing_label: 'Тарифтер',
+    pricing_title: 'Жоспарыңызды таңдаңыз',
+    tag_promo: 'АКЦИЯ',
+    tag_popular: 'ТАНЫМАЛ',
+    period_month: '1 ай',
+    period_3month: '3 ай',
+    period_6month: '6 ай',
+    period_year: '1 жыл',
+    old_month: '4 000 ₸',
+    old_3month: '12 000 ₸',
+    old_6month: '24 000 ₸',
+    old_year: '48 000 ₸',
+    currency_month: ' ₸/ай',
+    currency_3month: ' ₸',
+    currency_6month: ' ₸',
+    currency_year: ' ₸',
+    discount_month: '-45%',
+    discount_3month: '-52%',
+    discount_6month: '-56%',
+    discount_year: '-63%',
+    feat_access: 'Толық қолжетімділік',
+    feat_updates: 'Тегін жаңартулар',
+    feat_support: 'Техникалық қолдау',
+    feat_save: 'Үнемдеу 6 200 ₸',
+    feat_save6: 'Үнемдеу 13 500 ₸',
+    feat_save_year: 'Үнемдеу 30 000 ₸',
+    btn_contact: 'Байланысу',
+    buy_label: 'Қалай алуға болады',
+    buy_title: 'Кілтті 4 қадамда алыңыз',
+    buy1_h: 'Менімен байланысыңыз',
+    buy1_p: 'Telegram немесе WhatsApp арқылы бағдарламаны сатып алу туралы жазыңыз. Қалаған тарифті көрсетіңіз.',
+    buy2_h: 'Бағдарламаны алыңыз',
+    buy2_p: 'Мен сізге 7zip форматында соңғы нұсқасын жіберемін. Мұрағатты WinRAR немесе 7-Zip арқылы ашыңыз.',
+    buy3_h: 'Ашып көшіріңіз',
+    buy3_p: 'Бағдарламаны іске қосыңыз, Machine ID көшіріп, маған жеке хабарларға жіберіңіз.',
+    buy4_h: 'Нұсқаны таңдаңыз',
+    buy4_p: 'Таңдалған пакетті бірден төлей аласыз немесе функционалды тексеру үшін 1 күнге тест кілтін сұрай аласыз.',
+    reviews_label: 'Пікірлер',
+    reviews_title: 'Пайдаланушылар не дейді',
+    r1_text: '«Бұрын мен отырып, әр 10 минутта OLX жаңартып отырдым. Енді бағдарлама бұны менің орнымда жасайды, ал мен басқа істермен айналысамын. Өте ыңғайлы!»',
+    r1_name: 'Алмас',
+    r1_city: 'Алматы',
+    r2_text: '«Автомессенджер — тек табылғандық! Мен сатушыларға біріншіден жазамын, басқалар тек жарнаманы көргенде. Машинаны тамаша бағамен сатып алуға үлгердім.»',
+    r2_name: 'Данияр',
+    r2_city: 'Астана',
+    r3_text: '«Telegram хабарламалары бірден келеді. Бір аптада айлар бойы іздеген пәтерді таптым. Бағдарлама бір күнде өзін өтеді!»',
+    r3_name: 'Елена',
+    r3_city: 'Шымкент',
+    about_label: 'Әзірлеуші туралы',
+    about_title: 'Сәлем! Мен Ростиславпын',
+    about_p1: 'Мен VLGParser жасадым, өйткені өзім OLX-те пәтер іздедім және бетті үнемі жаңартып, жаңа жарнаманы ұстауға тырысу қаншалықты шаршататынын түсіндім.',
+    about_p2: 'Бағдарлама 2021 жылдан бері тұрақты жұмыс істейді және жүздеген адамдарға іздегенін табуға көмектесті: пәтерлер, машиналар, техника, жұмыс. Мен үнемі функционалды жаңартып, пайдаланушылардың пікірлері негізінде жаңа мүмкіндіктер қосамын.',
+    about_p3: 'Кез келген сұрақтарға жауап беруге және баптауға көмектесуге дайынмын. Жазыңыз!',
+    badge_role: 'Әзірлеуші',
+    badge_exp: 'Тәжірибе 5+ жыл',
+    contact_tg: 'Telegram: @Roscers',
+    contact_wa: 'WhatsApp: +7 777 404 49 99',
+    faq_label: 'Жиі қойылатын сұрақтар',
+    faq_title: 'Жиі қойылатын сұрақтар',
+    faq1_q: 'Хабарламалар қаншалықты тез келеді?',
+    faq1_a: 'Бот хабарламаларды жарнама бөлімнің басты бетінде пайда болған сәттен бастап 2-7 минут ішінде жібереді. Назар аударыңыз: OLX-те модерация бар, сондықтан жарнама авторы жасағаннан кейін бірден бөлімге түспейді.',
+    faq2_q: 'Бағдарлама тәулік бойы жұмыс істейді ме?',
+    faq2_a: 'Жоқ, бағдарлама тек компьютеріңізде іске қосылған кезде жұмыс істейді. Тәулік бойы жұмыс үшін VPS сервері қажет.',
+    faq3_q: 'Сатып алу алдында тестілеуге бола ма?',
+    faq3_a: 'Иә, мен сізге бағдарламаның барлық мүмкіндіктерін бағалау үшін 1 күнге тест кілтін беремін.',
+    faq4_q: 'Неше құрылғыда пайдалануға болады?',
+    faq4_a: 'Кілт компьютердің Machine ID байланысты. Бірнеше құрылғыда пайдалану үшін бөлек кілттер керек.',
+    faq5_q: 'Бағдарламаны пайдалану қауіпсіз бе?',
+    faq5_a: 'Иә, бағдарлама компьютеріңізде жергілікті жұмыс істейді. Барлық әрекеттер сіздің атыңыздан орындалады, сіз оны қолмен жасағандай.',
+    faq6_q: 'Егер бағдарлама жұмысын тоқтатса не болады?',
+    faq6_a: 'Мен OLX өзгерістері кезінде бағдарламаны үнемі жаңартамын. Барлық жаңартулар жазылымыңыздың қолданылу мерзімі ішінде тегін.',
+    cta_h: 'Бастауға дайынсыз ба?',
+    cta_p: 'VLGParser арқылы уақытын үнемдеп жатқан жүздеген пайдаланушыларға қосылыңыз',
+    cta_btn: 'Telegram-да байланысу',
+    cta_btn2: 'Бағаларды көру',
+    footer_rights: 'Барлық құқықтар қорғалған.'
+  },
+  en: {
+    nav_features: 'Features',
+    nav_screenshots: 'Screenshots',
+    nav_pricing: 'Pricing',
+    nav_about: 'About',
+    nav_faq: 'FAQ',
+    nav_buy: 'Contact',
+    hero_badge: 'Works 24/7 for you',
+    hero_h1a: 'Auto Parser',
+    hero_h1b: 'that never sleeps',
+    hero_sub: 'The program monitors new listings, instantly notifies you in Telegram, and automatically messages sellers. You learn about great deals first — while competitors are manually refreshing the page.',
+    hero_cta1: 'Get Access',
+    hero_cta2: 'View Program',
+    stat1: 'Monitoring',
+    stat2: 'Response Speed',
+    stat3: 'Pages at once',
+    how_label: 'How it works',
+    how_title: 'Three steps to success',
+    how_sub: 'Set it up once — the program works indefinitely while you focus on other things.',
+    how1_h: 'Configure Search',
+    how1_p: 'Enter keywords, select city, price range, and category. Add as many queries to the monitoring list as you want.',
+    how2_h: 'Get Notifications',
+    how2_p: 'As soon as a new listing appears — you instantly get a message in Telegram with title, price, and link.',
+    how3_h: 'Auto Messages Sellers',
+    how3_p: 'Enable auto-messenger — the program will open the listing and send a message to the seller on your behalf using your template.',
+    feat_label: 'Features',
+    feat_title: 'Everything you need is included',
+    f1_h: 'Smart Parsing',
+    f1_p: 'Search by keywords, title-only filter, categories, city, price, seller type, sorting. Up to 100 pages at once.',
+    f2_h: 'Listing Monitoring',
+    f2_p: 'Add queries to monitoring list. The program checks at 1-minute intervals and doesn\'t duplicate already seen listings.',
+    f3_h: 'Auto Messenger',
+    f3_p: 'Templates with placeholders (title, price, link). Smart spam protection, OLX daily limit handling, background queue.',
+    f4_h: 'Spam Guard',
+    f4_p: 'If many listings accumulate — the program asks for confirmation. Send all, first 30, or cancel. Protection from accidental errors.',
+    f5_h: 'Telegram Notifications',
+    f5_p: 'Instant alerts right to your phone. Configure token and chat_id — and everything works automatically.',
+    f6_h: 'Presets and Export',
+    f6_p: 'Save frequently used search settings. Export results to JSON for further processing.',
+    screens_label: 'See for yourself',
+    screens_title: 'Program Interface',
+    sc1_h: 'Main Window',
+    sc1_p: 'Search and filter settings',
+    sc2_h: 'Monitoring Window',
+    sc2_p: 'List of queries for monitoring',
+    sc3_h: 'Results',
+    sc3_p: 'Found listings',
+    sc4_h: 'Auto Messenger',
+    sc4_p: 'Automatic message configuration',
+    sc5_h: 'Spam Guard',
+    sc5_p: 'Mass sending protection',
+    sc6_h: 'Telegram Settings',
+    sc6_p: 'Notification connection',
+    pricing_label: 'Pricing',
+    pricing_title: 'Choose your plan',
+    tag_promo: 'PROMO',
+    tag_popular: 'POPULAR',
+    period_month: '1 month',
+    period_3month: '3 months',
+    period_6month: '6 months',
+    period_year: '1 year',
+    old_month: '4 000 ₸',
+    old_3month: '12 000 ₸',
+    old_6month: '24 000 ₸',
+    old_year: '48 000 ₸',
+    currency_month: ' ₸/mo',
+    currency_3month: ' ₸',
+    currency_6month: ' ₸',
+    currency_year: ' ₸',
+    discount_month: '-45%',
+    discount_3month: '-52%',
+    discount_6month: '-56%',
+    discount_year: '-63%',
+    feat_access: 'Full access',
+    feat_updates: 'Free updates',
+    feat_support: 'Technical support',
+    feat_save: 'Save 6 200 ₸',
+    feat_save6: 'Save 13 500 ₸',
+    feat_save_year: 'Save 30 000 ₸',
+    btn_contact: 'Contact',
+    buy_label: 'How to get',
+    buy_title: 'Get your key in 4 steps',
+    buy1_h: 'Contact Me',
+    buy1_p: 'Message me on Telegram or WhatsApp about purchasing the program. Specify your desired plan.',
+    buy2_h: 'Receive Program',
+    buy2_p: 'I will send you the latest version in 7zip format. Extract the archive using WinRAR or 7-Zip.',
+    buy3_h: 'Open and Copy',
+    buy3_p: 'Launch the program, copy your Machine ID, and send it to me in a private message.',
+    buy4_h: 'Choose Option',
+    buy4_p: 'You can either purchase the package immediately or request a 1-day test key to check the functionality.',
+    reviews_label: 'Reviews',
+    reviews_title: 'What users say',
+    r1_text: '«I used to sit and refresh OLX every 10 minutes. Now the program does it for me while I handle other tasks. Very convenient!»',
+    r1_name: 'Almas',
+    r1_city: 'Almaty',
+    r2_text: '«Auto messenger is a game-changer! I message sellers first while others are just seeing the listing. Managed to buy a car at a great price.»',
+    r2_name: 'Daniyar',
+    r2_city: 'Astana',
+    r3_text: '«Telegram notifications arrive instantly. Found an apartment in a week that I had been searching for months. The program paid for itself in a day!»',
+    r3_name: 'Elena',
+    r3_city: 'Shymkent',
+    about_label: 'About Developer',
+    about_title: 'Hi! I\'m Rostislav',
+    about_p1: 'I created VLGParser because I was apartment hunting on OLX myself and realized how exhausting it is to constantly refresh the page hoping to catch a new listing.',
+    about_p2: 'The program has been running stable since 2021 and has helped hundreds of people find what they were looking for: apartments, cars, electronics, jobs. I continuously update the functionality and add new features based on user feedback.',
+    about_p3: 'Ready to answer any questions and help with setup. Write to me!',
+    badge_role: 'Developer',
+    badge_exp: '5+ years experience',
+    contact_tg: 'Telegram: @Roscers',
+    contact_wa: 'WhatsApp: +7 777 404 49 99',
+    faq_label: 'FAQ',
+    faq_title: 'Frequently Asked Questions',
+    faq1_q: 'How fast do notifications arrive?',
+    faq1_a: 'The bot sends notifications within 2-7 minutes from when the listing appears on the main page of the section. Note: OLX has moderation, so listings don\'t appear in the section immediately after being created by the author.',
+    faq2_q: 'Does the program work 24/7?',
+    faq2_a: 'No, the program works only when running on your computer. For 24/7 operation, you would need a VPS server.',
+    faq3_q: 'Can I test before purchasing?',
+    faq3_a: 'Yes, I provide a 1-day test key so you can evaluate all features of the program.',
+    faq4_q: 'How many devices can use it?',
+    faq4_a: 'The key is tied to your computer\'s Machine ID. For use on multiple devices, separate keys are needed.',
+    faq5_q: 'Is it safe to use the program?',
+    faq5_a: 'Yes, the program runs locally on your computer. All actions are performed on your behalf, as if you were doing it manually.',
+    faq6_q: 'What if the program stops working?',
+    faq6_a: 'I regularly update the program when changes occur on OLX. All updates are free during your subscription period.',
+    cta_h: 'Ready to start?',
+    cta_p: 'Join hundreds of users who are already saving time with VLGParser',
+    cta_btn: 'Contact on Telegram',
+    cta_btn2: 'View Pricing',
+    footer_rights: 'All rights reserved.'
+  }
+};
+
+// Language switcher
+function setLang(lang) {
+  // Update active button
+  document.querySelectorAll('.lang-btn').forEach(btn => {
+    btn.classList.remove('active');
+  });
+  event.target.classList.add('active');
+
+  // Update all translations
+  const trans = translations[lang];
+  document.querySelectorAll('[data-i18n]').forEach(el => {
+    const key = el.getAttribute('data-i18n');
+    if (trans[key]) {
+      if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') {
+        el.placeholder = trans[key];
+      } else {
+        el.textContent = trans[key];
+      }
+    }
+  });
+
+  // Store language preference
+  localStorage.setItem('vlgparser-lang', lang);
+}
+
+// Load saved language
+document.addEventListener('DOMContentLoaded', () => {
+  const savedLang = localStorage.getItem('vlgparser-lang');
+  if (savedLang && translations[savedLang]) {
+    const btn = document.querySelector(`.lang-btn[onclick="setLang('${savedLang}')"]`);
+    if (btn) {
+      btn.click();
+    }
+  }
+});
+</script>
+
+</body>
+</html>
